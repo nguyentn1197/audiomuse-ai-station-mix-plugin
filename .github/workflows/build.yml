@@ -1,0 +1,55 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+jobs:
+  test:
+    if: github.event.action != 'closed' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-test.txt
+      - run: python -m pytest -q
+      - run: ./build.sh --check
+      - name: Require version bump for changes to shipped code
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          if ! git diff --quiet "$BASE_SHA" HEAD -- plugins/StationMix ':!plugins/StationMix/plugin.json'; then
+            jq -e '.versions[0].checksum == null' plugins/StationMix/plugin.json
+          fi
+  release:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Publish new package
+        run: |
+          if jq -e '.versions[0].checksum != null' plugins/StationMix/plugin.json >/dev/null; then
+            exit 0
+          fi
+          ./build.sh
+          ./build.sh --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dist manifest.json plugins/StationMix/plugin.json
+          git commit -m 'release: publish Station Mix package'
+          git push origin main

@@ -1,0 +1,11 @@
+{
+  "plugins": [
+    {
+      "id": "station_mix",
+      "name": "Station Mix",
+      "author": "Station Mix contributors",
+      "description": "Reranks an AudioMuse-AI sonic shortlist for station time, weather and vibe.",
+      "pluginUrl": "https://raw.githubusercontent.com/nguyentn1197/audiomuse-ai-station-mix-plugin/refs/heads/main/plugins/StationMix/plugin.json"
+    }
+  ]
+}
