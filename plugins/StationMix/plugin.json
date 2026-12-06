@@ -11,12 +11,12 @@
   ],
   "versions": [
     {
-      "version": "0.4.0",
+      "version": "0.1.0",
       "min_core_version": "3.8.0",
-      "changelog": "Searchable Test Mix with stock response, exact model messages, and final API response.",
+      "changelog": "First consolidated release: context-aware Navidrome Instant Mix, three AI providers, and Test Mix diagnostics.",
       "imageUrl": "",
-      "sourceUrl": "https://raw.githubusercontent.com/nguyentn1197/audiomuse-ai-station-mix-plugin/refs/heads/main/dist/station_mix-0.4.0.zip",
-      "checksum": "3b4a885bae7599b185e06cb6498362d3"
+      "sourceUrl": "https://raw.githubusercontent.com/nguyentn1197/audiomuse-ai-station-mix-plugin/refs/heads/main/dist/station_mix-0.1.0.zip",
+      "checksum": "eb6f2f96712f81f92170072da377614e"
     }
   ]
 }

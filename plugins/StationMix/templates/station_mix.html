@@ -22,11 +22,19 @@
 <p><label>Station vibe (optional)<br><textarea name="vibe" maxlength="300" rows="3">{{ form.vibe|default('') }}</textarea></label></p>
 <fieldset><legend>AI model</legend>
 <label>Provider <select name="provider">{% for id, config in providers.items() %}<option value="{{ id }}" {% if form.provider == id %}selected{% endif %}>{{ config[0] }}</option>{% endfor %}</select></label>
+<p><label>Ollama base URL <input name="ollama_url" type="url" maxlength="512" value="{{ form.ollama_url|default('') }}" placeholder="http://ollama:11434"></label></p>
+<p><label>OpenAI-compatible base URL <input name="openai_url" type="url" maxlength="512" value="{{ form.openai_url|default('') }}" placeholder="https://provider.example/v1"></label></p>
+<p>Leave a URL blank to use the server default. Custom URLs must be approved in the server configuration. OpenRouter uses its fixed URL and a server-side key.</p>
 <label>Model ID <input name="model" list="station-models" maxlength="160" value="{{ form.model|default('') }}"></label>
 <button name="action" value="models">List models</button>
 <datalist id="station-models">{% for model in models %}<option value="{{ model }}"></option>{% endfor %}</datalist>
-<p>The selected provider receives audio features, local daypart, coarse weather and your vibe note. It does not receive song or artist names or your station location. Open-Meteo receives the city search or approximate coordinates.</p>
+<p>The selected provider receives audio features, local daypart, coarse weather and your vibe note. It does not receive your station location. Song titles and artists are included only if enabled below. Open-Meteo receives the city search or approximate coordinates.</p>
+<p><label><input type="checkbox" name="include_track_names"{% if form.include_track_names %} checked{% endif %}> Include seed and candidate titles and artists in the model prompt</label> <small>Off by default. When enabled, this metadata is sent to your selected provider.</small></p>
+<p><label>Navidrome model timeout (seconds) <input name="model_timeout" type="number" min="0" step="any" value="{{ timeouts.model_timeout }}"></label>
+<label>Test Mix model timeout (seconds) <input name="preview_timeout" type="number" min="0" step="any" value="{{ timeouts.preview_timeout }}"></label></p>
+<p><small>0 disables Station Mix’s timeout. Navidrome and proxies can still time out independently. Model prompts, replies and fallback decisions are logged to AudioMuse-AI; opt-in track names and the vibe note will appear in those logs.</small></p>
 </fieldset>
+<p><label>Test Mix tracks to pick <input name="count" type="number" min="1" max="100" value="{{ count }}"></label> <small>Used only by Test Mix. Live requests use the caller’s n parameter. AudioMuse-AI is still asked for 100 candidates.</small></p>
 <p><button name="action" value="save">Save station</button></p>
 {% macro response(title, id, body, status) %}
 <h3>{{ title }} <small>HTTP {{ status }}</small></h3>
@@ -34,7 +42,7 @@
 {% if body %}
 <ol>{% for track in body if track is mapping %}
 <li><strong>{{ track.title or '(Untitled)' }}</strong>{% if track.author or track.artist %} — {{ track.author or track.artist }}{% endif %}{% if track.album %} · {{ track.album }}{% endif %}
-{% if track.distance is number %}<small> · Distance: {{ '%.4f'|format(track.distance) }}</small>{% endif %}</li>
+{% if track.distance is number %}<small> · Distance: {{ '%.4f'|format(track.distance) }}</small>{% endif %}{% if track.selection_reason %}<br><small>Why: {{ track.selection_reason }}</small>{% endif %}</li>
 {% endfor %}</ol>
 {% else %}<p>No tracks returned.</p>{% endif %}
 {% endif %}
@@ -50,17 +58,18 @@
 {% if seed and seed not in (tracks|map(attribute='item_id')|list) %}<option value="{{ seed }}" selected>{{ seed }}</option>{% endif %}
 {% for track in tracks %}<option value="{{ track.item_id }}"{% if seed == track.item_id|string %} selected{% endif %}>{{ track.title }} — {{ track.author or track.artist }}{% if track.album %} · {{ track.album }}{% endif %}</option>{% endfor %}
 </select></label></p>
-<p><label>Requested tracks <input name="count" type="number" min="1" max="100" value="{{ count }}"></label>
-<button name="action" value="test">Run Test Mix</button></p>
+<p><button name="action" value="test">Run Test Mix</button></p>
 {% if details %}
 <p>{{ details.context.clock|default(details.context.daypart|default('')) }}{% if details.context.weather %} · {{ details.context.weather }}{% endif %}</p>
 <details><summary>Similarity request parameters</summary><pre>{{ details.args|tojson(indent=2) }}</pre></details>
 {{ response('AudioMuse-AI response · Sonic order', 'station-stock', details.before, details.status) }}
 <h3>LLM prompt</h3>
+<p><strong>Selection:</strong> {{ details.outcome }}</p>
+{% if details.trace.outcome %}<p>Provider outcome: {{ details.trace.outcome }} · {{ details.trace.seconds }} s elapsed ({% if details.trace.timeout is none %}no Test Mix limit{% else %}{{ details.trace.timeout }} s Test Mix limit{% endif %})</p>{% endif %}
 {% if details.trace.messages %}
 <details><summary>Exact system and user messages</summary><pre id="station-prompt" style="overflow:auto;max-height:24rem">{{ details.trace.messages|tojson(indent=2) }}</pre></details>
 {% else %}<p>No prompt submitted.</p>{% endif %}
-{% if 'model_reply' in details.trace %}<details><summary>Model reply (first 4,096 characters)</summary><pre>{{ details.trace.model_reply }}</pre></details>{% endif %}
+{% if 'model_reply' in details.trace %}<details><summary>Model reply (first 4,096 characters)</summary><pre>{{ details.trace.model_reply }}</pre></details>{% elif details.trace.messages %}<p>Model reply not received.</p>{% endif %}
 {{ response('Station Mix API response · Station order', 'station-api', details.after, details.status) }}
 {% endif %}
 </fieldset>
